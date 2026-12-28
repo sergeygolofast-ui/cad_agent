@@ -1,0 +1,114 @@
+import argparse
+import json
+from pathlib import Path
+
+from cad.elevation_exporter import export_elevations_dxf
+from cad.plan_exporter import export_variants_dxf
+from ingest.dxf_loader import load_room_from_dxf
+from ingest.pdf_loader import load_room_from_pdf
+from planner.agent import propose_variants_with_llm
+from planner.schemas import RoomScene
+from planner.solver import generate_variants
+from preview.render_png import render_dxf_to_png
+
+
+def _audit_dxf_files(paths: list[Path], strict: bool = False, report_path: Path | None = None) -> list[str]:
+    import json, ezdxf
+    failures: list[str] = []
+    report: list[dict] = []
+    for path in paths:
+        doc = ezdxf.readfile(path)
+        auditor = doc.audit()
+        errs = [err.message for err in auditor.errors]
+        fixes = [fx.message for fx in auditor.fixes]
+        issues = list(errs) + ([f"FIX: {m}" for m in fixes] if strict else [])
+        report.append({
+            "file": str(path),
+            "errors": errs,
+            "fixes": fixes,
+            "ok": not issues,
+        })
+        if issues:
+            failures.append(f"{path}: " + "; ".join(issues))
+    if report_path is not None:
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    return failures
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="AI CAD Agent pipeline")
+    parser.add_argument("--pdf", type=Path, help="Путь к входящему PDF-файлу со стенами и мокрыми зонами")
+    parser.add_argument("--pdf-page", type=int, default=0, help="Номер страницы PDF (с 0)")
+    parser.add_argument("--dxf", type=Path, help="Путь к входящему DXF-файлу со стенами и мокрыми зонами")
+    parser.add_argument("--scene", type=Path, help="Путь к JSON с комнатой и мокрыми зонами")
+    parser.add_argument("--llm", action="store_true", help="Использовать LLM для генерации вариантов планировки")
+    parser.add_argument("--model", type=str, default="gpt-4o-mini", help="Модель LLM для --llm")
+    parser.add_argument("--approve", type=str, default="V1", help="ID утверждённого варианта (например, V1 или V2)")
+    parser.add_argument("--strict-audit", action="store_true", help="Считать автофиксы ezdxf.audit ошибкой")
+    parser.add_argument("--out-dir", type=Path, default=Path("out"), help="Папка для DXF и JSON")
+    args = parser.parse_args()
+
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+
+    if args.pdf and args.pdf.exists():
+        scene = load_room_from_pdf(args.pdf, page_index=args.pdf_page)
+    elif args.dxf and args.dxf.exists():
+        scene = load_room_from_dxf(args.dxf)
+    elif args.scene and args.scene.exists():
+        scene = RoomScene.model_validate_json(args.scene.read_text(encoding="utf-8"))
+    else:
+        scene = RoomScene(
+            room_id="bath_demo",
+            walls=[
+                {"id": "W1", "start": [0, 0], "end": [2600, 0], "height": 2700},
+                {"id": "W2", "start": [2600, 0], "end": [2600, 2200], "height": 2700},
+                {"id": "W3", "start": [2600, 2200], "end": [0, 2200], "height": 2700},
+                {"id": "W4", "start": [0, 2200], "end": [0, 0], "height": 2700},
+            ],
+            wet_zones=[
+                {"id": "WZ1", "polygon": [[0, 0], [2600, 0], [2600, 2200], [0, 2200]]},
+            ],
+        )
+
+    scene.variants = propose_variants_with_llm(scene, model=args.model) if args.llm else generate_variants(scene)
+    variants_dxf = args.out_dir / "variants.dxf"
+    export_variants_dxf(scene, str(variants_dxf))
+    variants_png = render_dxf_to_png(variants_dxf, args.out_dir / "variants.png")
+
+    available_ids = {v.variant_id for v in scene.variants}
+    scene.approved_variant_id = args.approve if args.approve in available_ids else (scene.variants[0].variant_id if scene.variants else None)
+
+    elevations_dxf = args.out_dir / f"elevations_{scene.approved_variant_id}.dxf"
+    export_elevations_dxf(scene, str(elevations_dxf))
+
+    from planner.solver import generate_variants as _base_candidates
+    raw_variants = {v.variant_id: {f.id: f.u_offset for f in v.fixtures} for v in _base_candidates(scene.model_copy(update={"doors": []}))}
+    report = {}
+    for v in scene.variants:
+        raw_map = raw_variants.get(v.variant_id, {})
+        placed_map = {f.id: f.u_offset for f in v.fixtures}
+        shifts = [{"fixture_id": fid, "from_u": u0, "to_u": placed_map[fid], "delta": placed_map[fid] - u0} for fid, u0 in raw_map.items() if fid in placed_map and abs(placed_map[fid] - u0) > 1e-6]
+        dropped = [fid for fid in raw_map if fid not in placed_map]
+        report[v.variant_id] = {"shifts": shifts, "dropped": dropped}
+        print(f"[{v.variant_id}] сдвиги: {shifts} | не размещено: {dropped}")
+    (args.out_dir / "placement_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    state_json = args.out_dir / "scene_approved.json"
+    state_json.write_text(json.dumps(scene.model_dump(), ensure_ascii=False, indent=2), encoding="utf-8")
+
+    print(f"Варианты: {variants_dxf}")
+    print(f"Превью: {variants_png}")
+    print(f"Утверждён: {scene.approved_variant_id}")
+    print(f"Развёртки: {elevations_dxf}")
+    failures = _audit_dxf_files([variants_dxf, elevations_dxf], strict=args.strict_audit, report_path=args.out_dir / "audit_report.json")
+    if failures:
+        for msg in failures:
+            print(f"AUDIT ERROR: {msg}")
+        raise SystemExit(1)
+    print("Аудит DXF: OK")
+
+
+
+if __name__ == "__main__":
+    main()
