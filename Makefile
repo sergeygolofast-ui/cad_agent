@@ -1,3 +1,9 @@
+ifneq ($(wildcard .venv/bin/python),)
+PYTHON ?= .venv/bin/python
+else
+PYTHON ?= python3
+endif
+
 .PHONY: verify clean
 
 verify:
