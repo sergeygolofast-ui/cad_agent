@@ -4,6 +4,12 @@ from pathlib import Path
 import ezdxf
 
 
+REQUIRED_LAYERS = ("0",)
+
+def check_layers(doc, required=REQUIRED_LAYERS):
+    present = {layer.dxf.name for layer in doc.layers}
+    return sorted(set(required) - present)
+
 def audit_dxf(path: Path) -> dict:
     doc = ezdxf.readfile(path)
     auditor = doc.audit()
@@ -11,7 +17,8 @@ def audit_dxf(path: Path) -> dict:
     fixes = list(auditor.fixes)
     return {
         "file": str(path),
-        "ok": len(errors) == 0 and len(fixes) == 0,
+        "missing_layers": check_layers(doc),
+        "ok": len(errors) == 0 and len(fixes) == 0 and not check_layers(doc),
         "error_count": len(errors),
         "fix_count": len(fixes),
         "errors": [str(e) for e in errors],
@@ -36,7 +43,7 @@ def main() -> int:
         for item in failed:
             print(
                 f"[FAIL] {item['file']}: "
-                f"errors={item['error_count']}, fixes={item['fix_count']}",
+                f"errors={item['error_count']}, fixes={item['fix_count']}, missing_layers={item.get('missing_layers', [])}",
                 file=sys.stderr,
             )
         return 1
