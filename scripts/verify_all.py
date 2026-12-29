@@ -63,7 +63,11 @@ def main() -> int:
             )
         return 1
 
-    print(f"[OK] Audited {len(report)} DXF files with 0 errors and 0 fixes.")
+    placement_report = Path("out/placement_report.json")
+    if not placement_report.is_file():
+        print(f"[FAIL] Missing required report: {placement_report}", file=sys.stderr)
+        return 1
+    print(f"[OK] Audited {len(report)} DXF files with 0 errors and 0 fixes; {placement_report} present.")
     return 0
 
 
