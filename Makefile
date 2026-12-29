@@ -11,3 +11,7 @@ verify:
 
 clean:
 	rm -rf out
+
+.PHONY: verify-placement
+verify-placement:
+	python3 scripts/verify_placement_diff.py
