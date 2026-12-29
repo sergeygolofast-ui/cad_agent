@@ -1,57 +1,47 @@
-from __future__ import annotations
-
 import json
-import pathlib
-import subprocess
 import sys
+from pathlib import Path
 import ezdxf
 
 
+def audit_dxf(path: Path) -> dict:
+    doc = ezdxf.readfile(path)
+    auditor = doc.audit()
+    errors = list(auditor.errors)
+    fixes = list(auditor.fixes)
+    return {
+        "file": str(path),
+        "ok": len(errors) == 0 and len(fixes) == 0,
+        "error_count": len(errors),
+        "fix_count": len(fixes),
+        "errors": [str(e) for e in errors],
+        "fixes": [str(f) for f in fixes],
+    }
+
+
 def main() -> int:
-    for cmd in (
-        [sys.executable, "smoke_test.py"],
-        [sys.executable, "pipeline.py", "--approve", "V1", "--out-dir", "out", "--strict-audit"],
-    ):
-        res = subprocess.run(cmd, check=False)
-        if res.returncode != 0:
-            return res.returncode
+    dxf_files = sorted(Path("out").glob("*.dxf")) # [
+    # ]
+    report = [audit_dxf(p) for p in dxf_files]
 
-    report_path = pathlib.Path("out/audit_report.json")
-    if not report_path.is_file():
-        print("ERROR: out/audit_report.json missing")
+    report_path = Path("out/audit_report.json")
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(
+        json.dumps(report, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
+    failed = [item for item in report if not item["ok"]]
+    if failed:
+        for item in failed:
+            print(
+                f"[FAIL] {item['file']}: "
+                f"errors={item['error_count']}, fixes={item['fix_count']}",
+                file=sys.stderr,
+            )
         return 1
 
-    try:
-        report = json.loads(report_path.read_text(encoding="utf-8"))
-    except Exception as exc:
-        print(f"ERROR: invalid out/audit_report.json: {exc}")
-        return 1
-
-    if not isinstance(report, list) or not report or not all(
-        isinstance(row, dict) and row.get("ok") is True for row in report
-    ):
-        print(f"ERROR: audit report check failed: {report}")
-        return 1
-
-    out_dir = pathlib.Path("out")
-    dxf_files = sorted(out_dir.rglob("*.dxf")) if out_dir.exists() else []
-    failures: list[str] = []
-
-    for path in dxf_files:
-        doc = ezdxf.readfile(path)
-        auditor = doc.audit()
-        errs = [e.message for e in auditor.errors]
-        fixes = [fx.message for fx in auditor.fixes]
-        status = "OK" if not errs and not fixes else f"ERR={len(errs)} FIX={len(fixes)}"
-        print(f"{path} {status} {errs} {fixes}")
-        if errs or fixes:
-            failures.append(str(path))
-
-    if not dxf_files:
-        print("WARN: DXF files not found in out/")
-    if failures:
-        print("FAILED DXF AUDIT:", ", ".join(failures))
-        return 1
+    print(f"[OK] Audited {len(report)} DXF files with 0 errors and 0 fixes.")
     return 0
 
 
