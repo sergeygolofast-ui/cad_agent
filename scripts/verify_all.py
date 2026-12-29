@@ -4,21 +4,36 @@ from pathlib import Path
 import ezdxf
 
 
-REQUIRED_LAYERS = ("0",)
+REQUIRED_LAYERS = ()
+MIN_MODELSPACE_ENTITIES = 1
 
 def check_layers(doc, required=REQUIRED_LAYERS):
     present = {layer.dxf.name for layer in doc.layers}
     return sorted(set(required) - present)
+
+def layer_entity_counts(doc):
+    counts = {layer.dxf.name: 0 for layer in doc.layers}
+    for entity in doc.modelspace():
+        layer = getattr(entity.dxf, "layer", "0")
+        counts[layer] = counts.get(layer, 0) + 1
+    return dict(sorted(counts.items()))
 
 def audit_dxf(path: Path) -> dict:
     doc = ezdxf.readfile(path)
     auditor = doc.audit()
     errors = list(auditor.errors)
     fixes = list(auditor.fixes)
+    counts = layer_entity_counts(doc)
+    total_entities = sum(counts.values())
+    missing = check_layers(doc)
+    empty_required = [name for name in REQUIRED_LAYERS if counts.get(name, 0) == 0]
     return {
         "file": str(path),
-        "missing_layers": check_layers(doc),
-        "ok": len(errors) == 0 and len(fixes) == 0 and not check_layers(doc),
+        "missing_layers": missing,
+        "empty_required_layers": empty_required,
+        "layer_entity_counts": counts,
+        "total_modelspace_entities": total_entities,
+        "ok": len(errors) == 0 and len(fixes) == 0 and not missing and not empty_required and total_entities >= MIN_MODELSPACE_ENTITIES,
         "error_count": len(errors),
         "fix_count": len(fixes),
         "errors": [str(e) for e in errors],
@@ -43,7 +58,7 @@ def main() -> int:
         for item in failed:
             print(
                 f"[FAIL] {item['file']}: "
-                f"errors={item['error_count']}, fixes={item['fix_count']}, missing_layers={item.get('missing_layers', [])}",
+                f"errors={item['error_count']}, fixes={item['fix_count']}, missing_layers={item.get('missing_layers', [])}, empty_required={item.get('empty_required_layers', [])}, total_entities={item.get('total_modelspace_entities', 0)}",
                 file=sys.stderr,
             )
         return 1
