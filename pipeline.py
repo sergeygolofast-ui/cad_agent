@@ -7,7 +7,7 @@ from cad.plan_exporter import export_variants_dxf
 from ingest.dxf_loader import load_room_from_dxf
 from ingest.pdf_loader import load_room_from_pdf
 from planner.agent import propose_variants_with_llm
-from planner.schemas import RoomScene
+from planner.schemas import Door, RoomScene
 from planner.solver import generate_variants
 from preview.render_png import render_dxf_to_png
 
@@ -47,6 +47,10 @@ def main() -> None:
     parser.add_argument("--approve", type=str, default="V1", help="ID утверждённого варианта (например, V1 или V2)")
     parser.add_argument("--strict-audit", action="store_true", help="Считать автофиксы ezdxf.audit ошибкой")
     parser.add_argument("--out-dir", type=Path, default=Path("out"), help="Папка для DXF и JSON")
+    parser.add_argument("--door-wall", default="", help="Wall ID for optional door")
+    parser.add_argument("--door-u", type=float, default=1800.0, help="Door u_offset along wall")
+    parser.add_argument("--door-width", type=float, default=700.0, help="Door width in mm")
+    parser.add_argument("--door-swing", default="out_right", help="Door swing direction")
     args = parser.parse_args()
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
@@ -70,6 +74,20 @@ def main() -> None:
                 {"id": "WZ1", "polygon": [[0, 0], [2600, 0], [2600, 2200], [0, 2200]]},
             ],
         )
+
+    if args.door_wall:
+        wall = next((w for w in scene.walls if w.id == args.door_wall), None)
+        if wall is None:
+            raise ValueError(f"Unknown door wall id: {args.door_wall}")
+        scene.doors = [
+            Door(
+                id="D1",
+                wall_id=wall.id,
+                u_offset=args.door_u,
+                width=args.door_width,
+                swing=args.door_swing,
+            )
+        ]
 
     scene.variants = propose_variants_with_llm(scene, model=args.model) if args.llm else generate_variants(scene)
     variants_dxf = args.out_dir / "variants.dxf"

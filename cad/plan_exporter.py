@@ -4,54 +4,6 @@ import ezdxf
 from planner.schemas import Door, Fixture, RoomScene, Wall
 
 
-def _wall_frame(wall: Wall) -> tuple[float, float, float, float, float]:
-    dx = wall.end[0] - wall.start[0]
-    dy = wall.end[1] - wall.start[1]
-    length = wall.length or 1.0
-    ux, uy = dx / length, dy / length
-    nx, ny = -uy, ux
-    return length, ux, uy, nx, ny
-
-
-def _fixture_polygon(wall: Wall, fx: Fixture, ox: float, oy: float) -> list[tuple[float, float]]:
-    _, ux, uy, nx, ny = _wall_frame(wall)
-    local = [
-        (fx.u_offset, 0.0),
-        (fx.u_offset + fx.width, 0.0),
-        (fx.u_offset + fx.width, fx.depth),
-        (fx.u_offset, fx.depth),
-    ]
-    return [
-        (
-            ox + wall.start[0] + ux * u + nx * n,
-            oy + wall.start[1] + uy * u + ny * n,
-        )
-        for u, n in local
-    ]
-
-
-def _draw_door(msp, wall: Wall, door: Door, ox: float, oy: float) -> None:
-    _, ux, uy, nx, ny = _wall_frame(wall)
-
-    def to_world(u: float, n: float) -> tuple[float, float]:
-        return (
-            ox + wall.start[0] + ux * u + nx * n,
-            oy + wall.start[1] + uy * u + ny * n,
-        )
-
-    u0 = door.u_offset
-    u1 = door.u_offset + door.width
-    p_start = to_world(u0, 0.0)
-    p_end = to_world(u1, 0.0)
-
-    # Порог / проём на плане
-    msp.add_line(p_start, p_end, dxfattribs={"layer": "A-DOOR"})
-
-    # Направление открывания (внутрь/наружу) и сторона петель (лево/право)
-    n_sign = 1.0 if door.swing.startswith("in_") else -1.0
-    hinge_left = door.swing.endswith("_left")
-    hinge_u = u0 if hinge_left else u1
-    latch_u
 import math
 import ezdxf
 
