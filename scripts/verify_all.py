@@ -87,6 +87,12 @@ def main() -> int:
     if isinstance(payload, dict) and not (allowed_keys & set(payload.keys())) and not any(str(k).startswith("V") for k in payload.keys()):
         print(f"[FAIL] Missing required keys in {placement_report}: {sorted(payload.keys())}", file=sys.stderr)
         return 1
+    if isinstance(payload, dict) and ("V1" in payload or "V2" in payload):
+        for variant in ("V1", "V2"):
+            val = payload.get(variant)
+            if not val or (isinstance(val, (dict, list, str)) and len(val) == 0):
+                print(f"[FAIL] Empty or missing variant {variant} in {placement_report}", file=sys.stderr)
+                return 1
     print(f"[OK] Audited {len(report)} DXF files with 0 errors and 0 fixes; {placement_report} present.")
     return 0
 
