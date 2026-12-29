@@ -67,6 +67,14 @@ def main() -> int:
     if not placement_report.is_file():
         print(f"[FAIL] Missing required report: {placement_report}", file=sys.stderr)
         return 1
+    try:
+        payload = json.loads(placement_report.read_text(encoding="utf-8"))
+    except Exception as exc:
+        print(f"[FAIL] Invalid JSON in {placement_report}: {exc}", file=sys.stderr)
+        return 1
+    if not isinstance(payload, (dict, list)):
+        print(f"[FAIL] Unexpected JSON root in {placement_report}", file=sys.stderr)
+        return 1
     print(f"[OK] Audited {len(report)} DXF files with 0 errors and 0 fixes; {placement_report} present.")
     return 0
 
