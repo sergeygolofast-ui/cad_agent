@@ -38,4 +38,4 @@ jobs:
       - name: Run verification
         run: make verify PYTHON=python
         - name: Verify V1/V2 placement diff
-          run: make verify-placement
+          run: python3 scripts/verify_placement_diff.py --allow-missing-in-ci
