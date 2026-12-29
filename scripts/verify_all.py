@@ -72,8 +72,20 @@ def main() -> int:
     except Exception as exc:
         print(f"[FAIL] Invalid JSON in {placement_report}: {exc}", file=sys.stderr)
         return 1
-    if not isinstance(payload, (dict, list)):
-        print(f"[FAIL] Unexpected JSON root in {placement_report}", file=sys.stderr)
+    if not isinstance(payload, (dict, list)) or not payload:
+        print(f"[FAIL] Empty or invalid JSON root in {placement_report}", file=sys.stderr)
+        return 1
+    required_keys = {"placements"}
+    if isinstance(payload, dict):
+        rows = [payload]
+    else:
+        rows = [r for r in payload if isinstance(r, dict)]
+        if not rows:
+            print(f"[FAIL] No object entries in {placement_report}", file=sys.stderr)
+            return 1
+    allowed_keys = required_keys | {"items", "elements", "variants", "V1", "V2"}
+    if isinstance(payload, dict) and not (allowed_keys & set(payload.keys())) and not any(str(k).startswith("V") for k in payload.keys()):
+        print(f"[FAIL] Missing required keys in {placement_report}: {sorted(payload.keys())}", file=sys.stderr)
         return 1
     print(f"[OK] Audited {len(report)} DXF files with 0 errors and 0 fixes; {placement_report} present.")
     return 0
