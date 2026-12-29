@@ -37,3 +37,5 @@ jobs:
           fi
       - name: Run verification
         run: make verify PYTHON=python
+        - name: Verify V1/V2 placement diff
+          run: make verify-placement
