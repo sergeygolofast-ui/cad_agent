@@ -64,6 +64,24 @@ def main() -> int:
             )
         return 1
 
+    # DXF_FILES_EXIST_CHECK
+    audit_report = Path("out/audit_report.json")
+    if audit_report.is_file():
+        rows = json.loads(audit_report.read_text(encoding="utf-8"))
+        for row in (rows if isinstance(rows, list) else []):
+            if not isinstance(row, dict):
+                continue
+            dxf_path = row.get("file")
+            if dxf_path:
+                candidate = Path(dxf_path)
+                if not candidate.is_file():
+                    candidate = Path("out") / Path(dxf_path).name
+                if not candidate.is_file():
+                    print(f"[FAIL] Missing DXF file from audit_report.json: {dxf_path}", file=sys.stderr)
+                    return 1
+    elif os.environ.get("GITHUB_ACTIONS") != "true":
+        print(f"[FAIL] Missing {audit_report}", file=sys.stderr)
+        return 1
     # DXF_LAYER_SUMMARY_CHECK
     audit_report = Path("out/audit_report.json")
     if audit_report.is_file():
