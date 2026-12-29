@@ -64,6 +64,23 @@ def main() -> int:
             )
         return 1
 
+    # DXF_LAYER_SUMMARY_CHECK
+    audit_report = Path("out/audit_report.json")
+    if audit_report.is_file():
+        rows = json.loads(audit_report.read_text(encoding="utf-8"))
+        for row in (rows if isinstance(rows, list) else []):
+            if not isinstance(row, dict):
+                continue
+            counts = row.get("layer_entity_counts") or {}
+            total = row.get('total_modelspace_entities', sum(v for v in counts.values() if isinstance(v, (int, float))))
+            if not total or total < 1:
+                print(f"[FAIL] Empty geometry in {row.get('file')}", file=sys.stderr)
+                return 1
+            top_layers = ', '.join(f'{k}:{v}' for k, v in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:5])
+            print(f"[LAYERS] {row.get('file')}: total={total} [{top_layers}]")
+    elif os.environ.get("GITHUB_ACTIONS") != "true":
+        print(f"[FAIL] Missing {audit_report}", file=sys.stderr)
+        return 1
     placement_report = Path("out/placement_report.json")
     if not placement_report.is_file():
         if os.environ.get("GITHUB_ACTIONS") == "true":
