@@ -55,6 +55,18 @@ def _verify_repair_traces(out_dir: Path = Path("out")) -> None:
         data = json.loads(trace_path.read_text(encoding="utf-8"))
         if not isinstance(data, dict) or not required_keys.issubset(data.keys()):
             raise ValueError(f"Invalid repair trace schema in {trace_path}")
+    report_path = out_dir / "placement_report.json"
+    if report_path.exists():
+        # --- repair trace status consistency ---
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+        if isinstance(report, dict):
+            for variant in ("V1", "V2"):
+                entry = report.get(variant)
+                if isinstance(entry, dict):
+                    expected = "stagnated" if entry.get("dropped") else "clean"
+                    actual = json.loads((out_dir / f"repair_trace_{variant}.json").read_text(encoding="utf-8")).get("status")
+                    if actual != expected:
+                        raise ValueError(f"Repair trace status mismatch for {variant}: {actual} != {expected}")
 
 
 def main() -> int:
