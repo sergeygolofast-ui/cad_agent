@@ -97,12 +97,23 @@ class TestPipelineDoorCliValidation(unittest.TestCase):
                     self._run_main(args)
 
     def test_use_solver_flag_accepted(self):
+        import argparse
+        import unittest.mock as mock
         import pipeline
-        if hasattr(pipeline, "build_parser"):
-            parser = pipeline.build_parser()
-            args = parser.parse_args(["--use-solver"])
-            self.assertTrue(getattr(args, "use_solver", False))
 
+        captured = {}
+        orig_parse_args = argparse.ArgumentParser.parse_args
+
+        def fake_parse_args(parser_self, args=None, namespace=None):
+            parsed = orig_parse_args(parser_self, args, namespace)
+            captured["use_solver"] = getattr(parsed, "use_solver", False)
+            raise SystemExit(0)
+
+        with mock.patch("sys.argv", ["pipeline.py", "--use-solver"]), \
+             mock.patch.object(argparse.ArgumentParser, "parse_args", fake_parse_args):
+            with self.assertRaises(SystemExit):
+                pipeline.main()
+        self.assertTrue(captured.get("use_solver"))
 
 if __name__ == "__main__":
     unittest.main()
