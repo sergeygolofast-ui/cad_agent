@@ -28,7 +28,7 @@ class TestPipelineDoorCliValidation(unittest.TestCase):
 
         extra_valid = [
             ["--door-wall", "W1", "--door-swing", "out_left", "--door-width", "800", "--door-u", "0"],
-            ["--door-wall", "W1", "--door-swing", "in_left", "--door-width", "900", "--door-u", "1800"],
+            ["--door-wall", "W1", "--door-swing", "in_left", "--door-width", "900", "--door-u", "1700"],
         ]
         for args in extra_valid:
             with self.subTest(args=args):
@@ -64,6 +64,7 @@ if __name__ == "__main__":
 
     def test_invalid_door_swing_and_bounds_raise_value_error(self):
         cases = [
+            ["--door-wall", "W1", "--door-swing", "in_left", "--door-width", "900", "--door-u", "1800"],
             ["--door-wall", "W1", "--door-swing", "", "--door-width", "900", "--door-u", "500"],
             ["--door-wall", "W1", "--door-swing", "IN_LEFT", "--door-width", "900", "--door-u", "500"],
             ["--door-wall", "W1", "--door-swing", "up", "--door-width", "900", "--door-u", "500"],
