@@ -42,6 +42,21 @@ def audit_dxf(path: Path) -> dict:
     }
 
 
+
+
+# --- repair traces check ---
+def _verify_repair_traces(out_dir: Path = Path("out")) -> None:
+    import json
+    required_keys = {"variant", "status", "best_score", "attempts"}
+    for variant in ("V1", "V2"):
+        trace_path = out_dir / f"repair_trace_{variant}.json"
+        if not trace_path.exists():
+            raise FileNotFoundError(f"Missing repair trace: {trace_path}")
+        data = json.loads(trace_path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict) or not required_keys.issubset(data.keys()):
+            raise ValueError(f"Invalid repair trace schema in {trace_path}")
+
+
 def main() -> int:
     dxf_files = sorted(Path("out").glob("*.dxf")) # [
     # ]
