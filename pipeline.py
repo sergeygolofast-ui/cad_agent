@@ -79,6 +79,20 @@ def main() -> None:
         wall = next((w for w in scene.walls if w.id == args.door_wall), None)
         if wall is None:
             raise ValueError(f"Unknown door wall id: {args.door_wall}")
+        allowed_swings = {"in_left", "in_right", "out_left", "out_right"}
+        if args.door_swing not in allowed_swings:
+            raise ValueError(f"Unsupported door swing: {args.door_swing}")
+        if args.door_width <= 0:
+            raise ValueError(f"Invalid door width: {args.door_width}")
+        if args.door_u < 0:
+            raise ValueError(f"Invalid door u_offset: {args.door_u}")
+        wall_len = getattr(wall, "length", None)
+        if wall_len is None:
+            dx = wall.end[0] - wall.start[0]
+            dy = wall.end[1] - wall.start[1]
+            wall_len = (dx * dx + dy * dy) ** 0.5
+        if args.door_u + args.door_width > wall_len:
+            raise ValueError(f"Door exceeds wall {wall.id} length ({wall_len})")
         scene.doors = [
             Door(
                 id="D1",
