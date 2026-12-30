@@ -1,0 +1,125 @@
+import copy
+import unittest
+from dataclasses import dataclass
+
+from cad_agent.dxf_repair import (
+    AuditScore,
+    RepairLoopConfig,
+    run_repair_loop,
+)
+
+
+@dataclass
+class FakeSnapshot:
+    label: str
+    step: int = 0
+
+
+class FakeOps:
+    def __init__(self, scripted_audits):
+        self._audits = list(scripted_audits)
+        self.calls = 0
+
+    def clone(self, snapshot: FakeSnapshot) -> FakeSnapshot:
+        return copy.deepcopy(snapshot)
+
+    def audit(self, snapshot: FakeSnapshot):
+        idx = min(self.calls, len(self._audits) - 1)
+        self.calls += 1
+        return self._audits[idx]
+
+    def apply_fixes(self, snapshot: FakeSnapshot, fixes):
+        nxt = copy.deepcopy(snapshot)
+        nxt.step += 1
+        nxt.label = f"{snapshot.label}->fix{nxt.step}"
+        return nxt
+
+
+class TestDxfRepairLoop(unittest.TestCase):
+    def test_rollback_on_metric_regression(self):
+        baseline_score = AuditScore(
+            errors=1, dropped_count=0, collisions=1, max_shift_mm=100.0, warnings=0
+        )
+        regressed_score = AuditScore(
+            errors=2, dropped_count=1, collisions=2, max_shift_mm=400.0, warnings=1
+        )
+        issues = [
+            {
+                "id": "ERR-1",
+                "code": "DOOR_SWING_COLLISION",
+                "auto_fixable": True,
+                "suggested_fix": {"action": "flip_door_swing"},
+            }
+        ]
+        ops = FakeOps(
+            scripted_audits=[
+                (baseline_score, issues),
+                (regressed_score, issues),
+            ]
+        )
+        cfg = RepairLoopConfig(max_iterations=3, max_shift_mm=900.0, stagnation_limit=1)
+        result = run_repair_loop(FakeSnapshot(label="V1_base"), ops, cfg)
+
+        self.assertEqual(result.status, "stagnated")
+        self.assertEqual(result.best_score, baseline_score)
+        self.assertEqual(result.best_snapshot.label, "V1_base")
+        self.assertEqual(len(result.attempts), 1)
+        self.assertFalse(result.attempts[0].accepted)
+        self.assertEqual(result.attempts[0].reason, "rolled_back:metric_regression_or_no_gain")
+
+    def test_rollback_when_exceeding_max_shift_cap(self):
+        baseline_score = AuditScore(
+            errors=1, dropped_count=0, collisions=1, max_shift_mm=100.0, warnings=0
+        )
+        overshifted_score = AuditScore(
+            errors=0, dropped_count=0, collisions=0, max_shift_mm=1450.0, warnings=0
+        )
+        issues = [
+            {
+                "id": "ERR-1",
+                "code": "FIXTURE_OUT_OF_BOUNDS",
+                "auto_fixable": True,
+                "suggested_fix": {"action": "clamp_to_wall_u"},
+            }
+        ]
+        ops = FakeOps(
+            scripted_audits=[
+                (baseline_score, issues),
+                (overshifted_score, []),
+            ]
+        )
+        cfg = RepairLoopConfig(max_iterations=2, max_shift_mm=500.0, stagnation_limit=2)
+        result = run_repair_loop(FakeSnapshot("V2_base"), ops, cfg)
+
+        self.assertEqual(result.best_score, baseline_score)
+        self.assertEqual(result.best_snapshot.label, "V2_base")
+        self.assertFalse(result.attempts[0].accepted)
+        self.assertEqual(result.attempts[0].reason, "rolled_back:exceeded_max_shift_mm")
+
+    def test_respects_max_iterations_without_looping(self):
+        issues = [
+            {
+                "id": "ERR-1",
+                "code": "POLYLINE_OPEN_GAP",
+                "auto_fixable": True,
+                "suggested_fix": {"action": "close_gap"},
+            }
+        ]
+        scores_and_issues = [
+            (AuditScore(3, 0, 2, 100.0, 0), issues),
+            (AuditScore(2, 0, 1, 150.0, 0), issues),
+            (AuditScore(1, 0, 1, 200.0, 0), issues),
+            (AuditScore(1, 0, 1, 200.0, 0), issues),
+        ]
+        ops = FakeOps(scripted_audits=scores_and_issues)
+        cfg = RepairLoopConfig(max_iterations=2, max_shift_mm=900.0, stagnation_limit=2)
+        result = run_repair_loop(FakeSnapshot("V1_init"), ops, cfg)
+
+        self.assertEqual(result.status, "max_iterations")
+        self.assertEqual(len(result.attempts), 2)
+        self.assertTrue(all(a.accepted for a in result.attempts))
+        self.assertEqual(result.best_score.errors, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
