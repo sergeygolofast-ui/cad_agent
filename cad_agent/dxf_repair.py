@@ -173,3 +173,51 @@ def run_repair_loop(
         best_score=best_score,
         attempts=attempts,
     )
+
+import json
+from dataclasses import asdict
+from pathlib import Path
+
+
+def write_repair_trace(out_path, variant, result):
+    path = Path(out_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "variant": variant,
+        "status": result.status,
+        "best_score": asdict(result.best_score),
+        "attempts": [
+            {
+                "iteration": a.iteration,
+                "accepted": a.accepted,
+                "reason": a.reason,
+                "score_before": asdict(a.score_before),
+                "score_after": asdict(a.score_after),
+                "applied_fixes": a.applied_fixes,
+            }
+            for a in result.attempts
+        ],
+    }
+    path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return path
+
+
+class DxfSnapshotOps:
+    def __init__(self, variant, build_fn, audit_fn, apply_fn):
+        self.variant = variant
+        self._build_fn = build_fn
+        self._audit_fn = audit_fn
+        self._apply_fn = apply_fn
+
+    def clone(self, snapshot):
+        return json.loads(json.dumps(snapshot))
+
+    def audit(self, snapshot):
+        dxf_bytes = self._build_fn(snapshot)
+        snapshot["_last_dxf_bytes"] = dxf_bytes
+        return self._audit_fn(self.variant, snapshot, dxf_bytes)
+
+    def apply_fixes(self, snapshot, fixes):
+        updated = self._apply_fn(self.clone(snapshot), fixes)
+        updated.pop("_last_dxf_bytes", None)
+        return updated
