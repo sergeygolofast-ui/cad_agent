@@ -205,9 +205,13 @@ def sync_repo_configs(repo: Path, workflow_rel: str = ".github/workflows/cad-age
     start_marker = "# === CAD Agent Workspace Suite (managed) ==="
     end_marker = "# === End CAD Agent Workspace Suite ==="
     if start_marker in makefile_text and end_marker in makefile_text:
-        prefix = makefile_text.split(start_marker, 1)[0].rstrip()
-        suffix = makefile_text.split(end_marker, 1)[1]
-        rebuilt = prefix + "\n" + MAKEFILE_SUITE_BLOCK.lstrip("\n") + suffix
+        before, after_start = makefile_text.split(start_marker, 1)
+        _, after_end = after_start.split(end_marker, 1)
+        managed_body = MAKEFILE_SUITE_BLOCK.strip("\n")
+        block = f"{start_marker}\n" + "\n".join(managed_body.splitlines()[1:]) + f"\n{end_marker}"
+        prefix = before.rstrip("\n")
+        suffix = after_end.lstrip("\r\n")
+        rebuilt = (f"{prefix}\n\n{block}\n" if prefix else f"{block}\n") + suffix
         if rebuilt != makefile_text:
             makefile_path.write_text(rebuilt, encoding="utf-8")
             changes.append("Makefile: updated managed workspace-suite block")

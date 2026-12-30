@@ -1,10 +1,10 @@
 ifeq ($(origin PYTHON),undefined)
 ifneq ($(wildcard .venv/bin/python),)
 PYTHON := .venv/bin/python
-else
+	else
 PYTHON := python3
-endif
-endif
+	endif
+	endif
 
 .PHONY: verify clean
 
@@ -36,12 +36,12 @@ MAX_SHIFT_MM ?= 500
 
 .PHONY: ci-agent
 ci-agent:
-$(PYTHON) -m cad_agent.ci_runner \
---out-dir $(OUT_DIR) \
---report-out $(CI_REPORT) \
---max-dropped $(MAX_DROPPED) \
---max-shift-mm $(MAX_SHIFT_MM) \
-$(if $(BASELINE_REPORT),--baseline $(BASELINE_REPORT),)
+	$(PYTHON) -m cad_agent.ci_runner \
+	--out-dir $(OUT_DIR) \
+	--report-out $(CI_REPORT) \
+	--max-dropped $(MAX_DROPPED) \
+	--max-shift-mm $(MAX_SHIFT_MM) \
+	$(if $(BASELINE_REPORT),--baseline $(BASELINE_REPORT),)
 
 # === CAD Agent Workspace Suite (managed) ===
 PYTHON ?= .venv/bin/python
