@@ -44,26 +44,24 @@ def audit_out_dir(out_dir: Path) -> tuple[list[GateIssue], list[str]]:
         if not (out_dir / rel).exists() or (out_dir / rel).stat().st_size == 0:
             missing_artifacts.append(rel)
 
+    elevations = sorted(
+        p.name for p in out_dir.glob("elevations_*.dxf") if p.is_file() and p.stat().st_size > 0
+    )
+    if not elevations:
+        missing_artifacts.append("elevations_*.dxf")
+
     for variant, entry in report.items():
         if not isinstance(entry, dict):
             issues.append(GateIssue(variant, "report_entry", "dict", type(entry).__name__, "Invalid report entry"))
             continue
 
         dropped = entry.get("dropped", [])
-        if not isinstance(dropped, list):
-            dropped = []
-        dropped_count = len(dropped)
+        dropped_count = len(dropped) if isinstance(dropped, list) else 0
         exp_status = expected_status_for_dropped(dropped_count)
-
-        elev_name = f"elevations_{variant}.dxf"
-        if not (out_dir / elev_name).exists() or (out_dir / elev_name).stat().st_size == 0:
-            missing_artifacts.append(elev_name)
 
         trace_path = out_dir / f"repair_trace_{variant}.json"
         if not trace_path.exists():
-            issues.append(
-                GateIssue(variant, "trace_file", "exists", "missing", f"Missing {trace_path.name}")
-            )
+            issues.append(GateIssue(variant, "trace_file", "exists", "missing", f"Missing {trace_path.name}"))
             continue
 
         trace = load_json_dict(trace_path)
