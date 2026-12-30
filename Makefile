@@ -52,7 +52,7 @@ MAX_SHIFT_MM ?= 500
 
 .PHONY: lint-ci
 lint-ci:
-	$(PYTHON) -m cad_agent.workspace_suite verify-all --out-dir $(OUT_DIR) --max-dropped $(MAX_DROPPED) --max-shift-mm $(MAX_SHIFT_MM) --skip-tests
+	$(PYTHON) -m cad_agent.workspace_suite verify-all --out-dir $(OUT_DIR) --baseline $(BASELINE_FILE) --max-dropped $(MAX_DROPPED) --max-shift-mm $(MAX_SHIFT_MM) --skip-tests
 
 .PHONY: release-agent
 release-agent:
