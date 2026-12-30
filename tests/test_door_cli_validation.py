@@ -96,6 +96,13 @@ class TestPipelineDoorCliValidation(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self._run_main(args)
 
+    def test_use_solver_flag_accepted(self):
+        import pipeline
+        if hasattr(pipeline, "build_parser"):
+            parser = pipeline.build_parser()
+            args = parser.parse_args(["--use-solver"])
+            self.assertTrue(getattr(args, "use_solver", False))
+
 
 if __name__ == "__main__":
     unittest.main()
@@ -115,11 +122,3 @@ if __name__ == "__main__":
             with self.subTest(args=args):
                 with self.assertRaises(ValueError):
                     self._run_main(args)
-
-
-    def test_use_solver_flag_accepted(self):
-        import pipeline
-        if hasattr(pipeline, "build_parser"):
-            parser = pipeline.build_parser()
-            args = parser.parse_args(["--use-solver"])
-            self.assertTrue(getattr(args, "use_solver", False))
