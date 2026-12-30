@@ -33,6 +33,28 @@ jobs:
             --max-shift-mm 500 \
             --tests tests/test_ci_runner.py tests/test_trace_gate.py tests/test_metrics_gate.py tests/test_orchestrator.py
 
+      - name: Publish CI report summary
+        if: always()
+        run: |
+          if [ ! -f out/ci_report.json ]; then
+            echo "out/ci_report.json not found; skipping summary." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          from pathlib import Path
+
+          report = json.loads(Path("out/ci_report.json").read_text(encoding="utf-8"))
+          overall = "PASS" if report.get("ok") else "FAIL"
+          total = report.get("total_duration_sec", 0)
+          print(f"### CAD Agent CI: {overall} ({total}s)\n")
+          print("| Step | Status | Duration (s) |")
+          print("| --- | --- | --- |")
+          for step in report.get("steps", []):
+              status = "OK" if step.get("ok") else "FAIL"
+              print(f"| {step.get('name', '?')} | {status} | {step.get('duration_sec', 0)} |")
+          PY
+
       - name: Upload CI report artifact
         if: always()
         uses: actions/upload-artifact@v4
