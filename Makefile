@@ -16,5 +16,9 @@ clean:
 	rm -rf out
 
 .PHONY: verify-placement
+PLACEMENT_MAX_SHIFT ?= 
+PLACEMENT_MAX_DROPPED ?= 
+PLACEMENT_DIFF_ARGS = $(if $(PLACEMENT_MAX_SHIFT),--max-shift $(PLACEMENT_MAX_SHIFT),) $(if $(PLACEMENT_MAX_DROPPED),--max-dropped $(PLACEMENT_MAX_DROPPED),)
+
 verify-placement:
-	$(PYTHON) scripts/verify_placement_diff.py
+	$(PYTHON) scripts/verify_placement_diff.py $(PLACEMENT_DIFF_ARGS)

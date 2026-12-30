@@ -38,4 +38,4 @@ jobs:
       - name: Run verification
         run: make verify PYTHON=python
       - name: Verify V1/V2 placement diff
-        run: python scripts/verify_placement_diff.py --allow-missing-in-ci
+        run: python scripts/verify_placement_diff.py ${PLACEMENT_MAX_SHIFT:+--max-shift $PLACEMENT_MAX_SHIFT} ${PLACEMENT_MAX_DROPPED:+--max-dropped $PLACEMENT_MAX_DROPPED} --allow-missing-in-ci
