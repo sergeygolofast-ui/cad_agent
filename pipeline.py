@@ -10,6 +10,7 @@ from planner.agent import propose_variants_with_llm
 from planner.schemas import Door, RoomScene
 from planner.solver import generate_variants
 from preview.render_png import render_dxf_to_png
+import math
 
 
 def _audit_dxf_files(paths: list[Path], strict: bool = False, report_path: Path | None = None) -> list[str]:
@@ -82,9 +83,9 @@ def main() -> None:
         allowed_swings = {"in_left", "in_right", "out_left", "out_right"}
         if args.door_swing not in allowed_swings:
             raise ValueError(f"Unsupported door swing: {args.door_swing}")
-        if args.door_width <= 0:
+        if not math.isfinite(args.door_width) or args.door_width <= 0:
             raise ValueError(f"Invalid door width: {args.door_width}")
-        if args.door_u < 0:
+        if not math.isfinite(args.door_u) or args.door_u < 0:
             raise ValueError(f"Invalid door u_offset: {args.door_u}")
         wall_len = getattr(wall, "length", None)
         if wall_len is None:
