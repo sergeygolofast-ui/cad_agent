@@ -26,3 +26,19 @@ verify-placement:
 verify-traces:
 	.venv/bin/python -c 'import json, pathlib; [json.loads(pathlib.Path(f"out/repair_trace_{v}.json").read_text(encoding="utf-8")) for v in ("V1", "V2")]; print("[OK] repair_trace_V1.json and repair_trace_V2.json valid")'
 	PLACEMENT_MAX_SHIFT= PLACEMENT_MAX_DROPPED= $(MAKE) verify-placement
+
+PYTHON ?= .venv/bin/python
+OUT_DIR ?= out
+CI_REPORT ?= $(OUT_DIR)/ci_report.json
+BASELINE_REPORT ?=
+MAX_DROPPED ?= 0
+MAX_SHIFT_MM ?= 500
+
+.PHONY: ci-agent
+ci-agent:
+$(PYTHON) -m cad_agent.ci_runner \
+--out-dir $(OUT_DIR) \
+--report-out $(CI_REPORT) \
+--max-dropped $(MAX_DROPPED) \
+--max-shift-mm $(MAX_SHIFT_MM) \
+$(if $(BASELINE_REPORT),--baseline $(BASELINE_REPORT),)

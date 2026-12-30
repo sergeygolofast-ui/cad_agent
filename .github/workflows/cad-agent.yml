@@ -1,0 +1,42 @@
+name: CAD Agent CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  verify-cad-agent:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+
+      - name: Run CAD agent CI suite
+        run: |
+          python -m cad_agent.ci_runner \
+            --out-dir out \
+            --report-out out/ci_report.json \
+            --max-dropped 0 \
+            --max-shift-mm 500 \
+            --tests tests/test_ci_runner.py tests/test_trace_gate.py tests/test_metrics_gate.py tests/test_orchestrator.py
+
+      - name: Upload CI report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cad-agent-ci-report
+          path: out/ci_report.json
+          if-no-files-found: ignore
