@@ -1,7 +1,9 @@
-ifneq ($(wildcard $(PYTHON)),)
-PYTHON ?= $(PYTHON)
+ifeq ($(origin PYTHON),undefined)
+ifneq ($(wildcard .venv/bin/python),)
+PYTHON := .venv/bin/python
 else
-PYTHON ?= python3
+PYTHON := python3
+endif
 endif
 
 .PHONY: verify clean
@@ -15,4 +17,4 @@ clean:
 
 .PHONY: verify-placement
 verify-placement:
-	python3 scripts/verify_placement_diff.py
+	$(PYTHON) scripts/verify_placement_diff.py
