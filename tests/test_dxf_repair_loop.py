@@ -204,3 +204,24 @@ class TestPipelineRepairVariants(unittest.TestCase):
             self.assertTrue((out_dir / "variant_V1.dxf").exists())
             self.assertTrue((out_dir / "variant_V2.dxf").exists())
             self.assertEqual(set(results.keys()), {"V1", "V2"})
+
+
+class TestDefaultRepairTracesHook(unittest.TestCase):
+    def test_write_default_repair_traces_statuses(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        import pipeline
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            report = {
+                "V1": {"shifts": [{"fixture_id": "F_SINK", "delta": 900.0}], "dropped": ["F_TUB"]},
+                "V2": {"shifts": [{"fixture_id": "F_SINK", "delta": 900.0}], "dropped": []},
+            }
+            res = pipeline._write_default_repair_traces(out, report)
+            self.assertEqual(set(res.keys()), {"V1", "V2"})
+            v1 = json.loads((out / "repair_trace_V1.json").read_text(encoding="utf-8"))
+            v2 = json.loads((out / "repair_trace_V2.json").read_text(encoding="utf-8"))
+            self.assertEqual(v1["status"], "stagnated")
+            self.assertEqual(v2["status"], "clean")
