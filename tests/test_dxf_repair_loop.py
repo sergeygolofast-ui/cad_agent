@@ -123,3 +123,41 @@ class TestDxfRepairLoop(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestRepairTraceWriter(unittest.TestCase):
+    def test_write_repair_trace_persists_attempts(self):
+        import json
+        import tempfile
+        from pathlib import Path
+
+        from cad_agent.dxf_repair import FixAttempt, RepairResult, write_repair_trace
+
+        result = RepairResult(
+            status="repaired",
+            best_snapshot={"label": "V1_fixed"},
+            best_score=AuditScore(0, 0, 0, 120.0, 0),
+            attempts=[
+                FixAttempt(
+                    iteration=1,
+                    applied_fixes=[{"issue_id": "ERR-1", "action": "flip_door_swing"}],
+                    score_before=AuditScore(1, 0, 1, 0.0, 0),
+                    score_after=AuditScore(0, 0, 0, 120.0, 0),
+                    accepted=True,
+                    reason="improved_within_limits",
+                )
+            ],
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            trace_path = Path(tmp) / "nested" / "repair_trace.json"
+            written = write_repair_trace(trace_path, "V1", result)
+            self.assertEqual(written, trace_path)
+            self.assertTrue(trace_path.exists())
+
+            data = json.loads(trace_path.read_text(encoding="utf-8"))
+            self.assertEqual(data["variant"], "V1")
+            self.assertEqual(data["status"], "repaired")
+            self.assertEqual(data["best_score"]["max_shift_mm"], 120.0)
+            self.assertEqual(len(data["attempts"]), 1)
+            self.assertTrue(data["attempts"][0]["accepted"])
