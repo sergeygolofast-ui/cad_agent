@@ -22,3 +22,7 @@ PLACEMENT_DIFF_ARGS = $(if $(PLACEMENT_MAX_SHIFT),--max-shift $(PLACEMENT_MAX_SH
 
 verify-placement:
 	$(PYTHON) scripts/verify_placement_diff.py $(PLACEMENT_DIFF_ARGS)
+
+verify-traces:
+	.venv/bin/python -c 'import json, pathlib; [json.loads(pathlib.Path(f"out/repair_trace_{v}.json").read_text(encoding="utf-8")) for v in ("V1", "V2")]; print("[OK] repair_trace_V1.json and repair_trace_V2.json valid")'
+	PLACEMENT_MAX_SHIFT= PLACEMENT_MAX_DROPPED= $(MAKE) verify-placement
