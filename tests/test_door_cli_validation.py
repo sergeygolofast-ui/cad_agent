@@ -1,5 +1,8 @@
 import math
+import shutil
+import tempfile
 import sys
+from pathlib import Path
 import unittest
 from unittest.mock import patch
 
@@ -7,6 +10,32 @@ import pipeline
 
 
 class TestPipelineDoorCliValidation(unittest.TestCase):
+    def setUp(self):
+        self._tmpdir = tempfile.TemporaryDirectory()
+        self._backup_dir = Path(self._tmpdir.name)
+        self._artifacts = [
+            Path("out/placement_report.json"),
+            Path("out/variants.dxf"),
+            Path("out/elevations_V1.dxf"),
+            Path("out/variants.png"),
+        ]
+        self._backups = {}
+        for art in self._artifacts:
+            if art.exists():
+                dst = self._backup_dir / art.name
+                shutil.copy2(art, dst)
+                self._backups[art] = dst
+
+    def tearDown(self):
+        for art in self._artifacts:
+            dst = self._backups.get(art)
+            if dst is not None and dst.exists():
+                art.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(dst, art)
+            elif art.exists():
+                art.unlink()
+        self._tmpdir.cleanup()
+
     def _run_main(self, extra_args):
         argv = ["pipeline.py", *extra_args]
         with patch.object(sys, "argv", argv), \
