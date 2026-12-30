@@ -102,14 +102,6 @@ def main() -> None:
     args = parser.parse_args()
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
-    _report_path = args.out_dir / "placement_report.json"
-    if _report_path.exists():
-        try:
-            _report_data = json.loads(_report_path.read_text(encoding="utf-8"))
-            if isinstance(_report_data, dict):
-                _write_default_repair_traces(args.out_dir, _report_data)
-        except Exception:
-            pass
 
     if args.pdf and args.pdf.exists():
         scene = load_room_from_pdf(args.pdf, page_index=args.pdf_page)
@@ -195,6 +187,14 @@ def main() -> None:
             print(f"AUDIT ERROR: {msg}")
         raise SystemExit(1)
     print("Аудит DXF: OK")
+    _report_path = args.out_dir / "placement_report.json"
+    if _report_path.exists():
+        try:
+            _report_data = json.loads(_report_path.read_text(encoding="utf-8"))
+            if isinstance(_report_data, dict):
+                _write_default_repair_traces(args.out_dir, _report_data)
+        except Exception:
+            pass
 
 
 
