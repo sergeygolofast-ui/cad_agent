@@ -69,6 +69,21 @@ def _verify_repair_traces(out_dir: Path = Path("out")) -> None:
                         raise ValueError(f"Repair trace status mismatch for {variant}: {actual} != {expected}")
 
 
+
+
+# --- dxf non-empty layers check ---
+def _verify_dxf_layers(dxf_paths) -> None:
+    import ezdxf
+    for dxf_path in dxf_paths:
+        path = Path(dxf_path)
+        if not path.exists() or path.stat().st_size == 0:
+            raise ValueError(f"Empty or missing DXF file: {path}")
+        doc = ezdxf.readfile(path)
+        layer_names = [layer.dxf.name for layer in doc.layers if layer.dxf.name != "0"]
+        if not layer_names:
+            raise ValueError(f"DXF file has no non-default layers: {path}")
+
+
 def main() -> int:
     dxf_files = sorted(Path("out").glob("*.dxf")) # [
     # ]
