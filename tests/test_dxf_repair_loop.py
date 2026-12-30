@@ -225,3 +225,23 @@ class TestDefaultRepairTracesHook(unittest.TestCase):
             v2 = json.loads((out / "repair_trace_V2.json").read_text(encoding="utf-8"))
             self.assertEqual(v1["status"], "stagnated")
             self.assertEqual(v2["status"], "clean")
+
+    def test_write_default_repair_traces_syncs_dropped_count(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        import pipeline
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            report = {
+                "V1": {"shifts": [], "dropped": []},
+                "V2": {"shifts": [], "dropped": ["F_TUB", "F_SINK"]},
+            }
+            pipeline._write_default_repair_traces(out, report)
+            v1 = json.loads((out / "repair_trace_V1.json").read_text(encoding="utf-8"))
+            v2 = json.loads((out / "repair_trace_V2.json").read_text(encoding="utf-8"))
+            self.assertEqual(v1["status"], "clean")
+            self.assertEqual(v1["best_score"]["dropped_count"], 0)
+            self.assertEqual(v2["status"], "stagnated")
+            self.assertEqual(v2["best_score"]["dropped_count"], 2)

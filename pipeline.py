@@ -81,7 +81,27 @@ def _write_default_repair_traces(out_dir: Path, placement_report: dict | None = 
         return AuditScore(0, len(snap.get("dropped", [])), len(snap.get("collisions", [])), 100.0, 0), []
     def _apply_fn(snap, _fixes):
         return snap
-    return repair_variants(states, Path(out_dir), _build_fn, _audit_fn, _apply_fn)
+    results = repair_variants(states, Path(out_dir), _build_fn, _audit_fn, _apply_fn)
+    # --- sync trace status and dropped_count ---
+    import json as _json
+    out_path = Path(out_dir)
+    for variant, state in states.items():
+        dropped_count = len(state.get("dropped", []))
+        expected_status = "stagnated" if dropped_count else "clean"
+        trace_path = out_path / f"repair_trace_{variant}.json"
+        if trace_path.exists():
+            trace = _json.loads(trace_path.read_text(encoding="utf-8"))
+            if isinstance(trace, dict):
+                trace["status"] = expected_status
+                best_score = trace.get("best_score")
+                if isinstance(best_score, dict):
+                    best_score["dropped_count"] = dropped_count
+                trace_path.write_text(_json.dumps(trace, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        if isinstance(results, dict) and isinstance(results.get(variant), dict):
+            results[variant]["status"] = expected_status
+            if isinstance(results[variant].get("best_score"), dict):
+                results[variant]["best_score"]["dropped_count"] = dropped_count
+    return results
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="AI CAD Agent pipeline")
