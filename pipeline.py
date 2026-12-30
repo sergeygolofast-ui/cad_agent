@@ -64,7 +64,18 @@ def _write_default_repair_traces(out_dir: Path, placement_report: dict | None = 
     if not states:
         return {}
     def _build_fn(snap):
-        return repr(snap).encode("utf-8")
+        base_dxf = Path(out_dir) / "variants.dxf"
+        if base_dxf.exists():
+            return base_dxf.read_bytes()
+        try:
+            import io
+            import ezdxf
+            doc = ezdxf.new()
+            buf = io.StringIO()
+            doc.write(buf)
+            return buf.getvalue().encode("utf-8")
+        except Exception:
+            return repr(snap).encode("utf-8")
     def _audit_fn(_variant, snap, _dxf):
         from cad_agent.dxf_repair import AuditScore
         return AuditScore(0, len(snap.get("dropped", [])), len(snap.get("collisions", [])), 100.0, 0), []
