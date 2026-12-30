@@ -12,6 +12,14 @@ from typing import Any
 from cad_agent.metrics_gate import MetricThreshold, evaluate_metrics
 from cad_agent.trace_gate import audit_out_dir, load_json_dict, sync_out_dir
 
+DEFAULT_TEST_TARGETS: list[str] = [
+            "tests/test_trace_gate.py",
+            "tests/test_metrics_gate.py",
+            "tests/test_orchestrator.py",
+            "tests/test_ci_runner.py",
+            "tests/test_agent_bundle.py",
+]
+
 
 @dataclass
 class AgentConfig:
@@ -26,12 +34,7 @@ class AgentConfig:
     rollback_on_failure: bool = True
     run_tests: bool = True
     test_targets: list[str] = field(
-        default_factory=lambda: [
-            "tests/test_trace_gate.py",
-            "tests/test_metrics_gate.py",
-            "tests/test_orchestrator.py",
-            "tests/test_ci_runner.py",
-        ]
+        default_factory=lambda: list(DEFAULT_TEST_TARGETS)
     )
     threshold: MetricThreshold = field(default_factory=MetricThreshold)
 
@@ -231,13 +234,7 @@ def main(argv: list[str] | None = None) -> int:
         strict_artifacts=not args.no_strict,
         rollback_on_failure=not args.no_rollback,
         run_tests=not args.no_tests,
-        test_targets=args.tests
-        or [
-            "tests/test_trace_gate.py",
-            "tests/test_metrics_gate.py",
-            "tests/test_orchestrator.py",
-            "tests/test_ci_runner.py",
-        ],
+        test_targets=args.tests or list(DEFAULT_TEST_TARGETS),
         threshold=MetricThreshold(
             max_dropped_per_variant=args.max_dropped,
             max_shifts_per_variant=args.max_shifts,
