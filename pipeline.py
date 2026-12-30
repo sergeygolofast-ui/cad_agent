@@ -45,6 +45,33 @@ def _add_solver_arg(parser):
             help="Use deterministic DXF wall solver for V1/V2",
         )
 
+
+# --- repair traces integration ---
+def _write_default_repair_traces(out_dir: Path, placement_report: dict | None = None) -> dict:
+    if not placement_report:
+        return {}
+    states = {
+        k: {
+            "variant": k,
+            "placed": dict(v.get("placed", {})),
+            "dropped": list(v.get("dropped", [])),
+            "shifts": list(v.get("shifts", [])),
+            "collisions": list(v.get("collisions", [])),
+        }
+        for k, v in placement_report.items()
+        if isinstance(v, dict)
+    }
+    if not states:
+        return {}
+    def _build_fn(snap):
+        return repr(snap).encode("utf-8")
+    def _audit_fn(_variant, snap, _dxf):
+        from cad_agent.dxf_repair import AuditScore
+        return AuditScore(0, len(snap.get("dropped", [])), len(snap.get("collisions", [])), 100.0, 0), []
+    def _apply_fn(snap, _fixes):
+        return snap
+    return repair_variants(states, Path(out_dir), _build_fn, _audit_fn, _apply_fn)
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="AI CAD Agent pipeline")
     parser.add_argument("--pdf", type=Path, help="Путь к входящему PDF-файлу со стенами и мокрыми зонами")
