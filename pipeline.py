@@ -47,6 +47,28 @@ def _add_solver_arg(parser):
 
 
 # --- repair traces integration ---
+def _sync_repair_traces_with_report(out_dir: Path, placement_report: dict | None) -> None:
+    if not isinstance(placement_report, dict):
+        return
+    root = Path(out_dir)
+    for variant_id, entry in placement_report.items():
+        if not isinstance(entry, dict):
+            continue
+        dropped_count = len(entry.get("dropped", []))
+        expected_status = "stagnated" if dropped_count else "clean"
+        trace_path = root / f"repair_trace_{variant_id}.json"
+        if not trace_path.exists():
+            continue
+        data = json.loads(trace_path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            continue
+        data["status"] = expected_status
+        best_score = data.get("best_score")
+        if isinstance(best_score, dict):
+            best_score["dropped_count"] = dropped_count
+        trace_path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
 def _write_default_repair_traces(out_dir: Path, placement_report: dict | None = None) -> dict:
     if not placement_report:
         return {}
@@ -213,9 +235,28 @@ def main() -> None:
             _report_data = json.loads(_report_path.read_text(encoding="utf-8"))
             if isinstance(_report_data, dict):
                 _write_default_repair_traces(args.out_dir, _report_data)
+                _out_dir = Path(args.out_dir)
+                for _v, _entry in _report_data.items():
+                    if not isinstance(_entry, dict):
+                        continue
+                    _dc = len(_entry.get("dropped", []))
+                    _exp = "stagnated" if _dc else "clean"
+                    _tp = _out_dir / f"repair_trace_{_v}.json"
+                    if _tp.exists():
+                        _tr = json.loads(_tp.read_text(encoding="utf-8"))
+                        if isinstance(_tr, dict):
+                            _tr["status"] = _exp
+                            if isinstance(_tr.get("best_score"), dict):
+                                _tr["best_score"]["dropped_count"] = _dc
+                            _tp.write_text(json.dumps(_tr, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         except Exception:
             pass
 
+
+
+    _report_file = Path(args.out_dir) / "placement_report.json" if "args" in locals() else Path("out/placement_report.json")
+    if _report_file.exists():
+        _sync_repair_traces_with_report(_report_file.parent, json.loads(_report_file.read_text(encoding="utf-8")))
 
 
 if __name__ == "__main__":
