@@ -1,5 +1,5 @@
-ifneq ($(wildcard .venv/bin/python),)
-PYTHON ?= .venv/bin/python
+ifneq ($(wildcard $(PYTHON)),)
+PYTHON ?= $(PYTHON)
 else
 PYTHON ?= python3
 endif
@@ -9,7 +9,7 @@ endif
 verify:
 	$(PYTHON) scripts/verify_all.py
 
-	.venv/bin/python -m unittest -v tests/test_door_cli_validation.py
+	$(PYTHON) -m unittest -v tests/test_door_cli_validation.py
 clean:
 	rm -rf out
 
