@@ -37,6 +37,14 @@ def _audit_dxf_files(paths: list[Path], strict: bool = False, report_path: Path 
     return failures
 
 
+def _add_solver_arg(parser):
+    if not any(getattr(a, "dest", None) == "use_solver" for a in parser._actions):
+        parser.add_argument(
+            "--use-solver",
+            action="store_true",
+            help="Use deterministic DXF wall solver for V1/V2",
+        )
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="AI CAD Agent pipeline")
     parser.add_argument("--pdf", type=Path, help="Путь к входящему PDF-файлу со стенами и мокрыми зонами")
@@ -52,6 +60,7 @@ def main() -> None:
     parser.add_argument("--door-u", type=float, default=1800.0, help="Door u_offset along wall")
     parser.add_argument("--door-width", type=float, default=700.0, help="Door width in mm")
     parser.add_argument("--door-swing", default="out_right", help="Door swing direction")
+    _add_solver_arg(parser)
     args = parser.parse_args()
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
