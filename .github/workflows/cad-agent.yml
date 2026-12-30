@@ -31,7 +31,7 @@ jobs:
             --report-out out/ci_report.json \
             --max-dropped 0 \
             --max-shift-mm 500 \
-            --tests tests/test_ci_runner.py tests/test_trace_gate.py tests/test_metrics_gate.py tests/test_orchestrator.py
+            --tests tests/test_ci_runner.py tests/test_trace_gate.py tests/test_metrics_gate.py tests/test_orchestrator.py tests/test_agent_bundle.py
 
       - name: Publish CI report summary
         if: always()
