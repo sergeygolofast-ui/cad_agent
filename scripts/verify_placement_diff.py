@@ -75,6 +75,8 @@ def main() -> int:
     parser.add_argument("--report", default="out/placement_report.json")
     parser.add_argument("--out", default="out/placement_diff_report.json")
     parser.add_argument("--allow-missing-in-ci", action="store_true")
+    parser.add_argument("--max-shift", type=float, default=None, help="Max allowed shift magnitude for V1 and V2")
+    parser.add_argument("--max-dropped", type=int, default=None, help="Max allowed dropped count for V1 and V2")
     args = parser.parse_args()
 
     report_path = Path(args.report)
@@ -119,6 +121,19 @@ def main() -> int:
         f"diff_shifts: +{len(diff['shifts_only_v2'])}/-{len(diff['shifts_only_v1'])} "
         f"diff_dropped: +{len(diff['dropped_only_v2'])}/-{len(diff['dropped_only_v1'])}"
     )
+
+    violations: list[str] = []
+    for name, block in (("V1", v1), ("V2", v2)):
+        if args.max_dropped is not None and block["dropped_count"] > args.max_dropped:
+            violations.append(f"{name}: dropped={block['dropped_count']} > max_dropped={args.max_dropped}")
+        if args.max_shift is not None and block["max_shift"] is not None and block["max_shift"] > args.max_shift:
+            violations.append(f"{name}: max_shift={block['max_shift']} > max_shift={args.max_shift}")
+
+    if violations:
+        for v in violations:
+            print(f"THRESHOLD VIOLATION: {v}", file=sys.stderr)
+        return 3
+
     return 0
 
 
