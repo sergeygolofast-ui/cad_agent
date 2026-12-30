@@ -145,3 +145,55 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+import os
+from pathlib import Path
+from cad_agent.dxf_repair import (
+    DxfSnapshotOps,
+    RepairLoopConfig,
+    run_repair_loop,
+    write_repair_trace,
+)
+
+
+def _repair_config_from_env():
+    max_shift_raw = os.environ.get("PLACEMENT_MAX_SHIFT", "").strip()
+    max_dropped_raw = os.environ.get("PLACEMENT_MAX_DROPPED", "").strip()
+    return RepairLoopConfig(
+        max_iterations=3,
+        max_shift_mm=float(max_shift_raw) if max_shift_raw else 900.0,
+        max_dropped=int(max_dropped_raw) if max_dropped_raw else 0,
+    )
+
+
+def repair_variants(variants_state, out_dir, build_fn, audit_fn, apply_fn):
+    cfg = _repair_config_from_env()
+    out_path = Path(out_dir)
+    results = {}
+
+    for variant in ("V1", "V2"):
+        if variant not in variants_state:
+            continue
+        ops = DxfSnapshotOps(
+            variant=variant,
+            build_fn=build_fn,
+            audit_fn=audit_fn,
+            apply_fn=apply_fn,
+        )
+
+        def _on_commit(best_snapshot, _best_score, v=variant):
+            out_path.mkdir(parents=True, exist_ok=True)
+            dxf_bytes = best_snapshot.get("_last_dxf_bytes")
+            if isinstance(dxf_bytes, (bytes, bytearray)):
+                (out_path / f"variant_{v}.dxf").write_bytes(bytes(dxf_bytes))
+
+        res = run_repair_loop(
+            variants_state[variant],
+            ops,
+            config=cfg,
+            on_commit=_on_commit,
+        )
+        write_repair_trace(out_path / f"repair_trace_{variant}.json", variant=variant, result=res)
+        results[variant] = res
+
+    return results

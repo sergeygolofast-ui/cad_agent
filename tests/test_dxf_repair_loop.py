@@ -161,3 +161,46 @@ class TestRepairTraceWriter(unittest.TestCase):
             self.assertEqual(data["best_score"]["max_shift_mm"], 120.0)
             self.assertEqual(len(data["attempts"]), 1)
             self.assertTrue(data["attempts"][0]["accepted"])
+
+
+class TestPipelineRepairVariants(unittest.TestCase):
+    def test_repair_variants_writes_separate_traces(self):
+        import json
+        import tempfile
+        from pathlib import Path
+
+        import pipeline
+
+        states = {
+            "V1": {"label": "V1_init"},
+            "V2": {"label": "V2_init"},
+        }
+
+        def build_fn(snap):
+            return f"DXF:{snap['label']}".encode("utf-8")
+
+        def audit_fn(variant, snap, _dxf_bytes):
+            score = AuditScore(0, 0, 0, 100.0 if variant == "V1" else 250.0, 0)
+            return score, []
+
+        def apply_fn(snap, _fixes):
+            return snap
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp) / "out"
+            results = pipeline.repair_variants(states, out_dir, build_fn, audit_fn, apply_fn)
+
+            trace_v1 = out_dir / "repair_trace_V1.json"
+            trace_v2 = out_dir / "repair_trace_V2.json"
+            self.assertTrue(trace_v1.exists())
+            self.assertTrue(trace_v2.exists())
+
+            data_v1 = json.loads(trace_v1.read_text(encoding="utf-8"))
+            data_v2 = json.loads(trace_v2.read_text(encoding="utf-8"))
+            self.assertEqual(data_v1["variant"], "V1")
+            self.assertEqual(data_v2["variant"], "V2")
+            self.assertEqual(data_v1["best_score"]["max_shift_mm"], 100.0)
+            self.assertEqual(data_v2["best_score"]["max_shift_mm"], 250.0)
+            self.assertTrue((out_dir / "variant_V1.dxf").exists())
+            self.assertTrue((out_dir / "variant_V2.dxf").exists())
+            self.assertEqual(set(results.keys()), {"V1", "V2"})
