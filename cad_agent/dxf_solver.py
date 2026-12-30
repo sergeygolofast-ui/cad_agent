@@ -144,3 +144,33 @@ def select_best_variant(results: list[PlacementResult]) -> PlacementResult:
     if not results:
         raise ValueError("results must not be empty")
     return min(results, key=lambda r: r.score_key())
+
+
+def build_variants_from_layout(
+    wall: WallBounds,
+    fixtures: list[FixtureSpec],
+    door_zones_v1: list[DoorSwingZone],
+    door_zones_v2: list[DoorSwingZone] | None = None,
+    max_shift_v1: float = 500.0,
+    max_shift_v2: float = 900.0,
+    step_mm: float = 50.0,
+) -> tuple[dict[str, PlacementResult], PlacementResult]:
+    v1 = solve_wall_layout(
+        "V1",
+        wall,
+        fixtures,
+        SolverConfig(max_shift_mm=max_shift_v1, step_mm=step_mm, door_zones=door_zones_v1),
+    )
+    v2 = solve_wall_layout(
+        "V2",
+        wall,
+        fixtures,
+        SolverConfig(
+            max_shift_mm=max_shift_v2,
+            step_mm=step_mm,
+            door_zones=door_zones_v2 if door_zones_v2 is not None else door_zones_v1,
+        ),
+    )
+    variants = {"V1": v1, "V2": v2}
+    best = select_best_variant([v1, v2])
+    return variants, best

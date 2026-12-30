@@ -11,7 +11,7 @@ endif
 verify:
 	$(PYTHON) scripts/verify_all.py
 
-	$(PYTHON) -m unittest -v tests/test_door_cli_validation.py tests/test_dxf_repair_loop.py
+	$(PYTHON) -m unittest -v tests/test_door_cli_validation.py tests/test_dxf_solver.py tests/test_dxf_repair_loop.py
 clean:
 	rm -rf out
 

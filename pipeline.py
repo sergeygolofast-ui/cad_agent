@@ -197,3 +197,26 @@ def repair_variants(variants_state, out_dir, build_fn, audit_fn, apply_fn):
         results[variant] = res
 
     return results
+
+
+def run_solved_pipeline(wall, fixtures, door_zones_v1, out_dir, build_fn, audit_fn, apply_fn, door_zones_v2=None):
+    from cad_agent.dxf_solver import build_variants_from_layout
+
+    variants, best = build_variants_from_layout(
+        wall=wall,
+        fixtures=fixtures,
+        door_zones_v1=door_zones_v1,
+        door_zones_v2=door_zones_v2,
+    )
+    states = {
+        k: {
+            "variant": k,
+            "placed": dict(v.placed),
+            "dropped": list(v.dropped),
+            "shifts": list(v.shifts),
+            "collisions": [list(c) for c in v.collisions],
+        }
+        for k, v in variants.items()
+    }
+    repair_results = repair_variants(states, Path(out_dir), build_fn, audit_fn, apply_fn)
+    return variants, best, repair_results
