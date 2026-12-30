@@ -26,6 +26,17 @@ class TestPipelineDoorCliValidation(unittest.TestCase):
                 except SystemExit as exc:
                     self.assertIn(exc.code, (0, None))
 
+        extra_valid = [
+            ["--door-wall", "W1", "--door-swing", "out_left", "--door-width", "800", "--door-u", "0"],
+            ["--door-wall", "W1", "--door-swing", "in_left", "--door-width", "900", "--door-u", "1800"],
+        ]
+        for args in extra_valid:
+            with self.subTest(args=args):
+                try:
+                    self._run_main(args)
+                except SystemExit as exc:
+                    self.assertIn(exc.code, (0, None))
+
     def test_invalid_door_args_raise_value_error(self):
         cases = [
             ["--door-wall", "W9", "--door-swing", "in_left", "--door-width", "900", "--door-u", "500"],
@@ -49,3 +60,18 @@ class TestPipelineDoorCliValidation(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_invalid_door_swing_and_bounds_raise_value_error(self):
+        cases = [
+            ["--door-wall", "W1", "--door-swing", "", "--door-width", "900", "--door-u", "500"],
+            ["--door-wall", "W1", "--door-swing", "IN_LEFT", "--door-width", "900", "--door-u", "500"],
+            ["--door-wall", "W1", "--door-swing", "up", "--door-width", "900", "--door-u", "500"],
+            ["--door-wall", "W1", "--door-swing", "in_left", "--door-width", "900", "--door-u", "-0.01"],
+            ["--door-wall", "W1", "--door-swing", "in_left", "--door-width", "900", "--door-u", "1800.01"],
+            ["--door-wall", "W2", "--door-swing", "in_right", "--door-width", "800", "--door-u", "1501"],
+        ]
+        for args in cases:
+            with self.subTest(args=args):
+                with self.assertRaises(ValueError):
+                    self._run_main(args)
