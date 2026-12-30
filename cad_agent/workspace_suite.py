@@ -204,19 +204,29 @@ def sync_repo_configs(repo: Path, workflow_rel: str = ".github/workflows/cad-age
     makefile_text = makefile_path.read_text(encoding="utf-8") if makefile_path.exists() else ""
     start_marker = "# === CAD Agent Workspace Suite (managed) ==="
     end_marker = "# === End CAD Agent Workspace Suite ==="
+    managed_block = MAKEFILE_SUITE_BLOCK.strip("
+")
     if start_marker in makefile_text and end_marker in makefile_text:
-        before, after_start = makefile_text.split(start_marker, 1)
-        _, after_end = after_start.split(end_marker, 1)
-        managed_body = MAKEFILE_SUITE_BLOCK.strip("\n")
-        block = f"{start_marker}\n" + "\n".join(managed_body.splitlines()[1:]) + f"\n{end_marker}"
-        prefix = before.rstrip("\n")
-        suffix = after_end.lstrip("\r\n")
-        rebuilt = (f"{prefix}\n\n{block}\n" if prefix else f"{block}\n") + suffix
+        start_idx = makefile_text.index(start_marker)
+        end_idx = makefile_text.index(end_marker) + len(end_marker)
+        prefix = makefile_text[:start_idx].rstrip("
+")
+        suffix = makefile_text[end_idx:]
+        rebuilt = (f"{prefix}
+
+{managed_block}" if prefix else managed_block) + suffix
         if rebuilt != makefile_text:
             makefile_path.write_text(rebuilt, encoding="utf-8")
             changes.append("Makefile: updated managed workspace-suite block")
     elif start_marker not in makefile_text:
-        makefile_path.write_text(makefile_text.rstrip() + "\n" + MAKEFILE_SUITE_BLOCK, encoding="utf-8")
+        prefix = makefile_text.rstrip("
+")
+        rebuilt = (f"{prefix}
+
+{managed_block}
+" if prefix else f"{managed_block}
+")
+        makefile_path.write_text(rebuilt, encoding="utf-8")
         changes.append("Makefile: appended managed workspace-suite targets")
 
     wf_path = repo / workflow_rel
