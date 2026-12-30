@@ -37,10 +37,20 @@ class TestPipelineDoorCliValidation(unittest.TestCase):
         self._tmpdir.cleanup()
 
     def _run_main(self, extra_args):
+        report_path = Path("out/placement_report.json")
+        had_report = report_path.exists()
+        backup_bytes = report_path.read_bytes() if had_report else None
         argv = ["pipeline.py", *extra_args]
-        with patch.object(sys, "argv", argv), \
-             patch.object(pipeline, "_audit_dxf_files", return_value=[]):
-            pipeline.main()
+        try:
+            with patch.object(sys, "argv", argv), \
+                 patch.object(pipeline, "_audit_dxf_files", return_value=[]):
+                pipeline.main()
+        finally:
+            if had_report and backup_bytes is not None:
+                report_path.parent.mkdir(parents=True, exist_ok=True)
+                report_path.write_bytes(backup_bytes)
+            elif report_path.exists():
+                report_path.unlink()
 
     def test_valid_door_args(self):
         cases = [
