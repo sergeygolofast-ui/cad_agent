@@ -42,3 +42,23 @@ $(PYTHON) -m cad_agent.ci_runner \
 --max-dropped $(MAX_DROPPED) \
 --max-shift-mm $(MAX_SHIFT_MM) \
 $(if $(BASELINE_REPORT),--baseline $(BASELINE_REPORT),)
+
+# === CAD Agent Workspace Suite (managed) ===
+PYTHON ?= .venv/bin/python
+OUT_DIR ?= out
+BASELINE_FILE ?= tests/fixtures/baseline_placement_report.json
+MAX_DROPPED ?= 0
+MAX_SHIFT_MM ?= 500
+
+.PHONY: lint-ci
+lint-ci:
+	$(PYTHON) -m cad_agent.workspace_suite verify-all --out-dir $(OUT_DIR) --max-dropped $(MAX_DROPPED) --max-shift-mm $(MAX_SHIFT_MM) --skip-tests
+
+.PHONY: release-agent
+release-agent:
+	$(PYTHON) -m cad_agent.release_agent --out-dir $(OUT_DIR) --report-out $(OUT_DIR)/release_report.json --max-dropped $(MAX_DROPPED) --max-shift-mm $(MAX_SHIFT_MM)
+
+.PHONY: workspace-bundle
+workspace-bundle:
+	$(PYTHON) -m cad_agent.workspace_suite bundle --out-dir $(OUT_DIR) --bundle-out $(OUT_DIR)/cad_agent_bundle.tar.gz
+# === End CAD Agent Workspace Suite ===
