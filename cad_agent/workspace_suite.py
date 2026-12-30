@@ -204,28 +204,20 @@ def sync_repo_configs(repo: Path, workflow_rel: str = ".github/workflows/cad-age
     makefile_text = makefile_path.read_text(encoding="utf-8") if makefile_path.exists() else ""
     start_marker = "# === CAD Agent Workspace Suite (managed) ==="
     end_marker = "# === End CAD Agent Workspace Suite ==="
-    managed_block = MAKEFILE_SUITE_BLOCK.strip("
-")
+    managed_block = MAKEFILE_SUITE_BLOCK.strip("\r\n")
+
     if start_marker in makefile_text and end_marker in makefile_text:
         start_idx = makefile_text.index(start_marker)
         end_idx = makefile_text.index(end_marker) + len(end_marker)
-        prefix = makefile_text[:start_idx].rstrip("
-")
+        prefix = makefile_text[:start_idx].rstrip("\r\n")
         suffix = makefile_text[end_idx:]
-        rebuilt = (f"{prefix}
-
-{managed_block}" if prefix else managed_block) + suffix
+        rebuilt = (prefix + "\n\n" + managed_block if prefix else managed_block) + suffix
         if rebuilt != makefile_text:
             makefile_path.write_text(rebuilt, encoding="utf-8")
             changes.append("Makefile: updated managed workspace-suite block")
     elif start_marker not in makefile_text:
-        prefix = makefile_text.rstrip("
-")
-        rebuilt = (f"{prefix}
-
-{managed_block}
-" if prefix else f"{managed_block}
-")
+        prefix = makefile_text.rstrip("\r\n")
+        rebuilt = (prefix + "\n\n" + managed_block + "\n" if prefix else managed_block + "\n")
         makefile_path.write_text(rebuilt, encoding="utf-8")
         changes.append("Makefile: appended managed workspace-suite targets")
 
@@ -244,7 +236,6 @@ def sync_repo_configs(repo: Path, workflow_rel: str = ".github/workflows/cad-age
             changes.append(f"{workflow_rel}: aligned --tests order with DEFAULT_TEST_TARGETS")
 
     return {"changed": bool(changes), "changes": changes}
-
 
 def snapshot_baseline(repo: Path, out_dir: Path, baseline_path: Path) -> dict[str, Any]:
     report_path = out_dir / "placement_report.json"
