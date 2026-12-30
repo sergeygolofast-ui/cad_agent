@@ -253,7 +253,6 @@ def main() -> None:
             pass
 
 
-
     _report_file = Path(args.out_dir) / "placement_report.json" if "args" in locals() else Path("out/placement_report.json")
     if _report_file.exists():
         _sync_repair_traces_with_report(_report_file.parent, json.loads(_report_file.read_text(encoding="utf-8")))
