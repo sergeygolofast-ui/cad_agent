@@ -1,0 +1,51 @@
+import math
+import sys
+import unittest
+from unittest.mock import patch
+
+import pipeline
+
+
+class TestPipelineDoorCliValidation(unittest.TestCase):
+    def _run_main(self, extra_args):
+        argv = ["pipeline.py", *extra_args]
+        with patch.object(sys, "argv", argv), \
+             patch.object(pipeline, "_audit_dxf_files", return_value=[]):
+            pipeline.main()
+
+    def test_valid_door_args(self):
+        cases = [
+            ["--door-wall", "W1", "--door-swing", "in_left", "--door-width", "900", "--door-u", "500"],
+            ["--door-wall", "W1", "--door-swing", "out_right", "--door-width", "800", "--door-u", "1800"],
+            ["--door-wall", "W2", "--door-swing", "in_right", "--door-width", "700", "--door-u", "1500"],
+        ]
+        for args in cases:
+            with self.subTest(args=args):
+                try:
+                    self._run_main(args)
+                except SystemExit as exc:
+                    self.assertIn(exc.code, (0, None))
+
+    def test_invalid_door_args_raise_value_error(self):
+        cases = [
+            ["--door-wall", "W9", "--door-swing", "in_left", "--door-width", "900", "--door-u", "500"],
+            ["--door-wall", "W1", "--door-swing", "invalid", "--door-width", "900", "--door-u", "500"],
+            ["--door-wall", "W1", "--door-swing", "in_left", "--door-width", "0", "--door-u", "500"],
+            ["--door-wall", "W1", "--door-swing", "in_left", "--door-width=-800", "--door-u", "500"],
+            ["--door-wall", "W1", "--door-swing", "in_left", "--door-width", "900", "--door-u=-10"],
+            ["--door-wall", "W1", "--door-swing", "in_left", "--door-width", str(math.nan), "--door-u", "500"],
+            ["--door-wall", "W1", "--door-swing", "in_left", "--door-width", "inf", "--door-u", "500"],
+            ["--door-wall", "W1", "--door-swing", "in_left", "--door-width=-inf", "--door-u", "500"],
+            ["--door-wall", "W1", "--door-swing", "in_left", "--door-width", "900", "--door-u", "inf"],
+            ["--door-wall", "W1", "--door-swing", "in_left", "--door-width", "900", "--door-u=-inf"],
+            ["--door-wall", "W1", "--door-swing", "in_left", "--door-width", "900", "--door-u", "1801"],
+            ["--door-wall", "W2", "--door-swing", "in_left", "--door-width", "800", "--door-u", "1500"],
+        ]
+        for args in cases:
+            with self.subTest(args=args):
+                with self.assertRaises(ValueError):
+                    self._run_main(args)
+
+
+if __name__ == "__main__":
+    unittest.main()

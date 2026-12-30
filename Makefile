@@ -9,6 +9,7 @@ endif
 verify:
 	$(PYTHON) scripts/verify_all.py
 
+	.venv/bin/python -m unittest -v tests/test_door_cli_validation.py
 clean:
 	rm -rf out
 
